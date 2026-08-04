@@ -34,7 +34,17 @@ def marts_table(name: str) -> str:
     return f"`{GCP_PROJECT}.{MARTS_DATASET}.{name}`"
 
 
+# The serving path is public and unauthenticated, so a runaway or hostile query must not
+# be able to burn the BigQuery free query tier. The heaviest serving query scans ~2 MB.
+MAX_BYTES_BILLED = 64 * 1024**2
+
+
 @lru_cache(maxsize=1)
 def get_client() -> bigquery.Client:
     """A process-wide BigQuery client (ADC auth, same as dbt)."""
-    return bigquery.Client(project=GCP_PROJECT)
+    return bigquery.Client(
+        project=GCP_PROJECT,
+        default_query_job_config=bigquery.QueryJobConfig(
+            maximum_bytes_billed=MAX_BYTES_BILLED
+        ),
+    )
